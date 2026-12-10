@@ -58,7 +58,7 @@ first one on the include path wins):
 - **standalone** (`include/math/host.inc`): one static block, `_math_ws` —
   single-threaded;
 - **inside Ingot** (`src/Bridge/Ingot/include/math/host.inc`, put first on
-  the include path by `tools/modules.sh`): one copy per thread, in the
+  the include path by `ingot install`, as a bridge): one copy per thread, in the
   thread context.
 
 A multi-threaded host provides its own `math/host.inc` defining
