@@ -20,7 +20,7 @@
 #  caller-saved general register may be clobbered. Reentrant (no static
 #  state).
 # ============================================================================
-.include "ingot.inc"
+.include "math/math.inc"
 
 # xmm = -xmm / |xmm|
 .macro FNEG x
@@ -77,7 +77,7 @@ lm_invalid:
 # ----------------------------------------------------------------------------
 #  sqrt (sqrtsd)
 # ----------------------------------------------------------------------------
-FN _m_sqrt
+FN _math_sqrt
     movq xmm0, rdi
     sqrtsd xmm0, xmm0
     movq rax, xmm0
@@ -87,9 +87,9 @@ FN _m_sqrt
 #  exp (exp.c)
 #  rax ix, rdi table, r10 abstop/ki, r9 not-special, rdx sbits
 # ----------------------------------------------------------------------------
-FN _m_exp
+FN _math_exp
     mov rax, rdi
-    LA rdi, _lm_exp_data
+    LA rdi, _math_lm_exp_data
     movq xmm0, rax
     mov r10, rax
     shr r10, 52
@@ -146,7 +146,7 @@ FN _m_exp
     ret
 
 # xmm9 = tmp = tail + r + r2*(C2 + r*C3) + r2*r2*(C4 + r*C5), rdx = sbits
-# for r = xmm4, ki = r10, top = (ki + r8) << 45 (rdi = _lm_exp_data;
+# for r = xmm4, ki = r10, top = (ki + r8) << 45 (rdi = _math_lm_exp_data;
 # clobbers rcx, r11, xmm6, xmm8, xmm10, xmm11)
     .p2align 4
 lm_exp_tmp_bias:
@@ -242,9 +242,9 @@ lm_exp_special2:
 # ----------------------------------------------------------------------------
 #  exp2 (exp2.c)
 # ----------------------------------------------------------------------------
-FN _m_exp2
+FN _math_exp2
     mov rax, rdi
-    LA rdi, _lm_exp_data
+    LA rdi, _math_lm_exp_data
     movq xmm0, rax
     mov r10, rax
     shr r10, 52
@@ -331,9 +331,9 @@ FN _m_exp2
 # ----------------------------------------------------------------------------
 #  log (log.c)
 # ----------------------------------------------------------------------------
-FN _m_log
+FN _math_log
     mov rax, rdi
-    LA rdi, _lm_log_data
+    LA rdi, _math_lm_log_data
     movq xmm0, rax
     mov r10, 0x3fee000000000000     # LO = 1 - 0x1p-4
     mov r11, rax
@@ -490,9 +490,9 @@ FN _m_log
 # ----------------------------------------------------------------------------
 #  log2 (log2.c)
 # ----------------------------------------------------------------------------
-FN _m_log2
+FN _math_log2
     mov rax, rdi
-    LA rdi, _lm_log2_data
+    LA rdi, _math_lm_log2_data
     movq xmm0, rax
     mov r10, 0x3feea4af00000000     # LO = 1 - 0x1.5b51p-5
     mov r11, rax
@@ -678,7 +678,7 @@ lm_checkint:
 1:  ret
 
 # rax ix, rsi iy, rdi x, r8 topx, r9 topy, r10 sign_bias
-FN _m_pow
+FN _math_pow
     mov rax, rdi
     xor r10d, r10d                  # sign_bias
     mov r8, rax
@@ -805,7 +805,7 @@ FN _m_pow
     ret
 
 # main path: ix rax (|x|, normalized), iy rsi, sign_bias r10
-20: LA rdi, _lm_pow_log_data
+20: LA rdi, _math_lm_pow_log_data
     mov rcx, 0x3fe6955500000000     # OFF
     mov r11, rax
     sub r11, rcx                    # tmp
@@ -938,7 +938,7 @@ FN _m_pow
 34: mov rax, r11                    # __math_uflow(sign)
     ret
 33: xor r9d, r9d
-32: LA rdi, _lm_exp_data
+32: LA rdi, _math_lm_exp_data
     movsd xmm1, qword ptr [rdi]     # z = InvLn2N * x
     mulsd xmm1, xmm10
     movsd xmm2, qword ptr [rdi + 8]
@@ -1018,7 +1018,7 @@ FN _m_pow
 #  log10 (log10.c)
 # ----------------------------------------------------------------------------
 # xmm6 = R = t2 + t1 for f = xmm1 (s xmm3, z xmm4, w xmm5, hfsq xmm2;
-# rdi = _lm_lg_c; clobbers xmm7)
+# rdi = _math_lm_lg_c; clobbers xmm7)
     .p2align 4
 lm_lg_r:
     movapd xmm2, xmm1               # hfsq = 0.5*f*f
@@ -1051,7 +1051,7 @@ lm_lg_r:
     movapd xmm6, xmm7
     ret
 
-FN _m_log10
+FN _math_log10
     mov rax, rdi
     movq xmm0, rax
     mov r10, rax
@@ -1094,7 +1094,7 @@ FN _m_log10
     mov eax, eax                    # low word
     or rax, r10
     movq xmm0, rax                  # x in [sqrt(2)/2, sqrt(2)]
-    LA rdi, _lm_lg_c
+    LA rdi, _math_lm_lg_c
     movapd xmm1, xmm0               # f
     subsd xmm1, qword ptr [rip + lm_one]
     call lm_lg_r
@@ -1111,7 +1111,7 @@ FN _m_log10
     addsd xmm9, xmm6
     mulsd xmm9, xmm3
     addsd xmm8, xmm9
-    LA rdi, _lm_log10_c
+    LA rdi, _math_lm_log10_c
     movapd xmm14, xmm7              # val_hi = hi*ivln10hi
     mulsd xmm14, qword ptr [rdi]
     cvtsi2sd xmm15, r11d            # dk
@@ -1139,7 +1139,7 @@ FN _m_log10
 # ----------------------------------------------------------------------------
 #  log1p (log1p.c)
 # ----------------------------------------------------------------------------
-FN _m_log1p
+FN _math_log1p
     mov rax, rdi
     movq xmm0, rax
     mov r10, rax
@@ -1202,7 +1202,7 @@ FN _m_log1p
     or rcx, rdx
     movq xmm1, rcx
     subsd xmm1, qword ptr [rip + lm_one]   # f = u - 1
-7:  LA rdi, _lm_lg_c
+7:  LA rdi, _math_lm_lg_c
     call lm_lg_r
     cvtsi2sd xmm9, r11d             # dk
     movapd xmm7, xmm2               # s*(hfsq+R)
@@ -1224,9 +1224,9 @@ FN _m_log1p
 #  expm1 (expm1.c)
 #  rdi table, r10d hx, r11 sign, r8d k, xmm5 c
 # ----------------------------------------------------------------------------
-FN _m_expm1
+FN _math_expm1
     mov rax, rdi
-    LA rdi, _lm_expm1_c
+    LA rdi, _math_lm_expm1_c
     movq xmm0, rax
     mov r10, rax
     shr r10, 32
@@ -1404,7 +1404,7 @@ FN _m_expm1
 # ----------------------------------------------------------------------------
 #  cbrt (cbrt.c)
 # ----------------------------------------------------------------------------
-FN _m_cbrt
+FN _math_cbrt
     mov rax, rdi
     movq xmm0, rax
     mov r10, rax
@@ -1441,7 +1441,7 @@ FN _m_cbrt
     shl r10, 32
     or r8, r10
     movq xmm1, r8                   # t
-    LA rdi, _lm_cbrt_c
+    LA rdi, _math_lm_cbrt_c
     movapd xmm2, xmm1               # r = (t*t)*(t/x)
     mulsd xmm2, xmm1
     movapd xmm3, xmm1
@@ -1509,7 +1509,7 @@ FN _m_cbrt
     addsd \lo, xmm11
 .endm
 
-FN _m_hypot
+FN _math_hypot
     btr rdi, 63
     btr rsi, 63
     mov rax, rdi
@@ -1574,10 +1574,10 @@ lm_expo2:
     FCON xmm2, rax, 0x7fc0000000000000  # scale = 2^1021
     mulsd xmm1, xmm2                # sign * scale
     movsd qword ptr [rsp], xmm1
-    LA rax, _lm_misc_c
+    LA rax, _math_lm_misc_c
     subsd xmm0, qword ptr [rax]     # x - kln2
     movq rdi, xmm0
-    call _m_exp
+    call _math_exp
     movq xmm0, rax
     mulsd xmm0, qword ptr [rsp]
     FCON xmm2, rax, 0x7fc0000000000000
@@ -1586,7 +1586,7 @@ lm_expo2:
     LEAVE
 
 # [rsp] x, [rsp + 8] h, ebx w
-FN _m_sinh
+FN _math_sinh
     ENTER 16
     mov qword ptr [rsp], rdi        # x
     LDK xmm1, lm_half               # h
@@ -1603,7 +1603,7 @@ FN _m_sinh
     jae 2f
     mov rax, qword ptr [rsp]
     LEAVE
-2:  call _m_expm1
+2:  call _math_expm1
     movq xmm0, rax                  # t
     movsd xmm1, qword ptr [rsp + 8] # h
     LDK xmm2, lm_one                # t + 1
@@ -1630,7 +1630,7 @@ FN _m_sinh
     call lm_expo2
     LEAVE
 
-FN _m_cosh
+FN _math_cosh
     ENTER 16
     btr rdi, 63                     # |x|
     mov rbx, rdi
@@ -1641,7 +1641,7 @@ FN _m_cosh
     jae 2f
     mov rax, 0x3ff0000000000000     # 1
     LEAVE
-2:  call _m_expm1                   # 1 + t*t/(2*(1+t))
+2:  call _math_expm1                   # 1 + t*t/(2*(1+t))
     movq xmm0, rax
     LDK xmm1, lm_one
     movapd xmm2, xmm0
@@ -1655,7 +1655,7 @@ FN _m_cosh
     LEAVE
 3:  cmp ebx, 0x40862e42
     jae 4f
-    call _m_exp                     # 0.5*(t + 1/t)
+    call _math_exp                     # 0.5*(t + 1/t)
     movq xmm0, rax
     LDK xmm1, lm_one
     divsd xmm1, xmm0
@@ -1669,7 +1669,7 @@ FN _m_cosh
     LEAVE
 
 # rbx sign
-FN _m_tanh
+FN _math_tanh
     ENTER 16
     mov rbx, rdi
     shr rbx, 63                     # sign
@@ -1688,7 +1688,7 @@ FN _m_tanh
     jmp 8f
 2:  addsd xmm0, xmm0                # t = expm1(2x); 1 - 2/(t+2)
     movq rdi, xmm0
-    call _m_expm1
+    call _math_expm1
     movq xmm0, rax
     LDK xmm1, lm_two
     addsd xmm0, xmm1
@@ -1700,7 +1700,7 @@ FN _m_tanh
     jbe 4f
     addsd xmm0, xmm0                # t = expm1(2x); t/(t+2)
     movq rdi, xmm0
-    call _m_expm1
+    call _math_expm1
     movq xmm0, rax
     movapd xmm1, xmm0
     addsd xmm1, qword ptr [rip + lm_two]
@@ -1710,7 +1710,7 @@ FN _m_tanh
     jb 8f                           # subnormal: x
     mulsd xmm0, qword ptr [rip + lm_m_two]  # t = expm1(-2x); -t/(t+2)
     movq rdi, xmm0
-    call _m_expm1
+    call _math_expm1
     movq xmm0, rax
     movapd xmm1, xmm0
     addsd xmm1, qword ptr [rip + lm_two]
@@ -1723,7 +1723,7 @@ FN _m_tanh
     LEAVE
 
 # rbx s
-FN _m_asinh
+FN _math_asinh
     ENTER 16
     mov rbx, rdi
     shr rbx, 63                     # s
@@ -1734,9 +1734,9 @@ FN _m_asinh
     movq xmm0, rdi
     cmp r10d, 0x3ff + 26
     jb 2f
-    call _m_log                     # log(x) + ln2
+    call _math_log                     # log(x) + ln2
     movq xmm0, rax
-    LA rax, _lm_misc_c
+    LA rax, _math_lm_misc_c
     addsd xmm0, qword ptr [rax + 8]
     jmp 8f
 2:  cmp r10d, 0x3ff + 1
@@ -1751,7 +1751,7 @@ FN _m_asinh
     addsd xmm0, xmm0
     addsd xmm0, xmm2
     movq rdi, xmm0
-    call _m_log
+    call _math_log
     movq xmm0, rax
     jmp 8f
 3:  cmp r10d, 0x3ff - 26
@@ -1766,7 +1766,7 @@ FN _m_asinh
     divsd xmm1, xmm3
     addsd xmm0, xmm1
     movq rdi, xmm0
-    call _m_log1p
+    call _math_log1p
     movq xmm0, rax
 8:  test rbx, rbx
     jz 9f
@@ -1774,7 +1774,7 @@ FN _m_asinh
 9:  movq rax, xmm0
     LEAVE
 
-FN _m_acosh
+FN _math_acosh
     ENTER 16
     mov r10, rdi
     shr r10, 52
@@ -1792,7 +1792,7 @@ FN _m_acosh
     sqrtsd xmm2, xmm2
     addsd xmm1, xmm2
     movq rdi, xmm1
-    call _m_log1p
+    call _math_log1p
     LEAVE
 2:  cmp r10d, 0x3ff + 26
     jae 3f
@@ -1806,17 +1806,17 @@ FN _m_acosh
     addsd xmm0, xmm0
     subsd xmm0, xmm2
     movq rdi, xmm0
-    call _m_log
+    call _math_log
     LEAVE
-3:  call _m_log                     # log(x) + ln2
+3:  call _math_log                     # log(x) + ln2
     movq xmm0, rax
-    LA rax, _lm_misc_c
+    LA rax, _math_lm_misc_c
     addsd xmm0, qword ptr [rax + 8]
     movq rax, xmm0
     LEAVE
 
 # rbx s
-FN _m_atanh
+FN _math_atanh
     ENTER 16
     mov rbx, rdi
     shr rbx, 63                     # s
@@ -1843,7 +1843,7 @@ FN _m_atanh
     divsd xmm0, xmm1
     addsd xmm0, xmm0
 4:  movq rdi, xmm0
-    call _m_log1p
+    call _math_log1p
     movq xmm0, rax
     mulsd xmm0, qword ptr [rip + lm_half]
 8:  test rbx, rbx
@@ -1858,7 +1858,7 @@ FN _m_atanh
 #  __rem_pio2 __rem_pio2_large and scalbn).
 # ---------------------------------------------------------------------------
 
-# out = asin.c R(z) (rdi = _lm_asin_c; clobbers xmm2-xmm3; out may be z)
+# out = asin.c R(z) (rdi = _math_lm_asin_c; clobbers xmm2-xmm3; out may be z)
 .macro LTR_R z, out
     movapd xmm2, \z                 # p = z*(pS0+z*(pS1+z*(pS2+z*(pS3+z*(pS4+z*pS5)))))
     mulsd xmm2, qword ptr [rdi + 56]
@@ -1906,7 +1906,7 @@ Lqe\@:
 # xmm0 = __sin(x = xmm0, y = xmm1, iy = eax) (clobbers xmm2-xmm7, rdi)
     .p2align 4
 lm_ksin:
-    LA rdi, _lm_sin_c
+    LA rdi, _math_lm_sin_c
     movapd xmm2, xmm0               # z
     mulsd xmm2, xmm0
     movapd xmm3, xmm2               # w
@@ -1950,7 +1950,7 @@ lm_ksin:
 # xmm0 = __cos(x = xmm0, y = xmm1) (clobbers xmm2-xmm7, rdi)
     .p2align 4
 lm_kcos:
-    LA rdi, _lm_cos_c
+    LA rdi, _math_lm_cos_c
     movapd xmm2, xmm0               # z
     mulsd xmm2, xmm0
     movapd xmm3, xmm2               # w
@@ -1990,7 +1990,7 @@ lm_kcos:
 # rcx, rdx, r8)
     .p2align 4
 lm_ktan:
-    LA rdi, _lm_tan_c
+    LA rdi, _math_lm_tan_c
     movq rdx, xmm0
     shr rdx, 32                     # hx
     mov ecx, edx
@@ -2149,7 +2149,7 @@ lm_rem_pio2:
     mov r11, r9
     shr r11, 32
     and r11d, 0x7fffffff            # ix
-    LA rdi, _lm_rem_pio2_c
+    LA rdi, _math_lm_rem_pio2_c
     cmp r11d, 0x400f6a7a
     ja 2f                           # |x| ~> 5pi/4
     mov ecx, r11d
@@ -2368,7 +2368,7 @@ lm_rem_pio2_large:
     sub ecx, r12d
     lea edx, [r12 + 4]
     xor r11d, r11d
-    LA rsi, _lm_ipio2
+    LA rsi, _math_lm_ipio2
 1:  cmp r11d, edx
     jg 2f
     xorpd xmm0, xmm0
@@ -2514,7 +2514,7 @@ lm_rem_pio2_large:
     jmp 83b
 84: lea r11d, [r15 + 1]
     lea edi, [r15 + r10]
-    LA rcx, _lm_ipio2
+    LA rcx, _math_lm_ipio2
 85: cmp r11d, edi
     jg 86f
     lea eax, [r13 + r11]
@@ -2570,7 +2570,7 @@ lm_rem_pio2_large:
     mulsd xmm0, qword ptr [rip + lm_m24]
     dec r11d
     jmp 26b
-27: LA rcx, _lm_PIo2                # fq[jz-i] = sum PIo2[k]*q[i+k]
+27: LA rcx, _math_lm_PIo2                # fq[jz-i] = sum PIo2[k]*q[i+k]
     mov r11d, r15d
 28: test r11d, r11d
     js 30f
@@ -2629,8 +2629,8 @@ lm_rem_pio2_large:
     movq rax, xmm0
 .endm
 
-# bits _m_sin(x)
-FN _m_sin
+# bits _math_sin(x)
+FN _math_sin
     movq xmm0, rdi
     mov rax, rdi
     shr rax, 32
@@ -2673,8 +2673,8 @@ FN _m_sin
 9:  mov rax, rdi
     ret
 
-# bits _m_cos(x)
-FN _m_cos
+# bits _math_cos(x)
+FN _math_cos
     movq xmm0, rdi
     mov rax, rdi
     shr rax, 32
@@ -2716,8 +2716,8 @@ FN _m_cos
 8:  movq rax, xmm0
     ret
 
-# bits _m_tan(x)
-FN _m_tan
+# bits _math_tan(x)
+FN _math_tan
     movq xmm0, rdi
     mov rax, rdi
     shr rax, 32
@@ -2752,10 +2752,10 @@ FN _m_tan
     movq rax, xmm0
 .endm
 
-# bits _m_asin(x): r10d hx, r11d ix
-FN _m_asin
+# bits _math_asin(x): r10d hx, r11d ix
+FN _math_asin
     mov rax, rdi
-    LA rdi, _lm_asin_c
+    LA rdi, _math_lm_asin_c
     mov r10, rax
     shr r10, 32                     # hx
     mov r11d, r10d
@@ -2840,10 +2840,10 @@ FN _m_asin
 6:  movq rax, xmm0
     ret
 
-# bits _m_acos(x): r10d hx, r11d ix
-FN _m_acos
+# bits _math_acos(x): r10d hx, r11d ix
+FN _math_acos
     mov rax, rdi
-    LA rdi, _lm_asin_c
+    LA rdi, _math_lm_asin_c
     mov r10, rax
     shr r10, 32                     # hx
     mov r11d, r10d
@@ -2929,10 +2929,10 @@ FN _m_acos
     movq rax, xmm0
     ret
 
-# bits _m_atan(x): r10d sign, r11d ix, ecx id
-FN _m_atan
+# bits _math_atan(x): r10d sign, r11d ix, ecx id
+FN _math_atan
     mov rax, rdi
-    LA rdi, _lm_atan_c
+    LA rdi, _math_lm_atan_c
     mov r11, rax
     shr r11, 32
     mov r10d, r11d
@@ -3035,8 +3035,8 @@ FN _m_atan
 81: movq rax, xmm0
 9:  ret
 
-# bits _m_atan2(y, x): ebx m; r10d ix (lx = esi), r11d iy (ly = edi)
-FN _m_atan2
+# bits _math_atan2(y, x): ebx m; r10d ix (lx = esi), r11d iy (ly = edi)
+FN _math_atan2
     lea rcx, [rdi + rdi]            # a NaN: y + x (y if it is a NaN, else x)
     lea rdx, [rsi + rsi]
     mov rax, 0xffe0000000000000
@@ -3057,7 +3057,7 @@ FN _m_atan2
     lea ecx, [r10 - 0x3ff00000]
     or ecx, esi
     jnz 4f
-    call _m_atan                    # x = 1.0: atan(y)
+    call _math_atan                    # x = 1.0: atan(y)
     LEAVE
 4:  mov ebx, r11d                   # m = 2*sign(x)+sign(y)
     shr ebx, 31
@@ -3067,7 +3067,7 @@ FN _m_atan2
     or ebx, ecx
     and r10d, 0x7fffffff
     and r11d, 0x7fffffff
-    LA rax, _lm_atan2_c
+    LA rax, _math_lm_atan2_c
     movsd xmm6, qword ptr [rax]     # pi
     mov ecx, r11d
     or ecx, edi
@@ -3127,9 +3127,9 @@ FN _m_atan2
     divsd xmm0, xmm1
     FABS xmm0
     movq rdi, xmm0
-    call _m_atan
+    call _math_atan
     movq xmm0, rax
-74: LA rax, _lm_atan2_c
+74: LA rax, _math_lm_atan2_c
     movsd xmm6, qword ptr [rax]     # pi
     movsd xmm7, qword ptr [rax + 8] # pi_lo
     cmp ebx, 1

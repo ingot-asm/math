@@ -7,15 +7,15 @@
 //  Index [i] = byte offset 8*i from the label.
 //  The *_data tables are the no-FMA layouts (musl built for x86-64).
 // ============================================================================
-.include "ingot.inc"
+.include "math/math.inc"
 
 SECTION_CONST
 //
 // __exp_data (exp_data.c): [0] invln2N [1] shift [2] negln2hiN [3] negln2loN [4..7] poly C2..C5
 // [8] exp2_shift [9..13] exp2_poly C1..C5 [14..269] tab: 128 x {tail, sbits}
     .p2align 4
-    .globl _lm_exp_data
-_lm_exp_data:
+    .globl _math_lm_exp_data
+_math_lm_exp_data:
     .quad 0x40671547652b82fe, 0x4338000000000000, 0xbf762e42fefa0000, 0xbd0cf79abc9e3b3a
     .quad 0x3fdffffffffffdbd, 0x3fc555555555543c, 0x3fa55555cf172b91, 0x3f81111167a4d017
     .quad 0x42c8000000000000, 0x3fe62e42fefa39ef, 0x3fcebfbdff82c424, 0x3fac6b08d70cf4b5
@@ -88,8 +88,8 @@ _lm_exp_data:
 // __pow_log_data (pow_data.c): [0] ln2hi [1] ln2lo [2..8] poly A0..A6
 // [9..] tab: 128 x {invc, pad, logc, logctail} (32 bytes each, at byte 72)
     .p2align 4
-    .globl _lm_pow_log_data
-_lm_pow_log_data:
+    .globl _math_lm_pow_log_data
+_math_lm_pow_log_data:
     .quad 0x3fe62e42fefa3800, 0x3d2ef35793c76730, 0xbfe0000000000000, 0xbfe5555555555560
     .quad 0x3fe0000000000006, 0x3fe999999959554e, 0xbfe555555529a47a, 0xbff2495b9b4845e9
     .quad 0x3ff0002b8b263fc3, 0x3ff6a00000000000, 0x0000000000000000, 0xbfd62c82f2b9c800
@@ -225,8 +225,8 @@ _lm_pow_log_data:
 // __log_data (log_data.c, no-FMA layout): [0] ln2hi [1] ln2lo [2..6] poly A0..A4 [7..17] poly1 B0..B10
 // [18..273] tab: 128 x {invc, logc} (byte 144) [274..529] tab2: 128 x {chi, clo} (byte 2192)
     .p2align 4
-    .globl _lm_log_data
-_lm_log_data:
+    .globl _math_lm_log_data
+_math_lm_log_data:
     .quad 0x3fe62e42fefa3800, 0x3d2ef35793c76730, 0xbfe0000000000001, 0x3fd555555551305b
     .quad 0xbfcfffffffeb4590, 0x3fc999b324f10111, 0xbfc55575e506c89f, 0xbfe0000000000000
     .quad 0x3fd5555555555577, 0xbfcffffffffffdcb, 0x3fc999999995dd0c, 0xbfc55555556745a7
@@ -364,8 +364,8 @@ _lm_log_data:
 // __log2_data (log2_data.c, no-FMA layout): [0] invln2hi [1] invln2lo [2..7] poly A0..A5 [8..17] poly1 B0..B9
 // [18..145] tab: 64 x {invc, logc} (byte 144) [146..273] tab2: 64 x {chi, clo} (byte 1168)
     .p2align 4
-    .globl _lm_log2_data
-_lm_log2_data:
+    .globl _math_lm_log2_data
+_math_lm_log2_data:
     .quad 0x3ff7154765200000, 0x3de705fc2eefa200, 0xbfe71547652b8339, 0x3fdec709dc3a04be
     .quad 0xbfd7154764702ffb, 0x3fd2776c50034c48, 0xbfcec7b328ea92bc, 0x3fca6225e117f92e
     .quad 0xbfe71547652b82fe, 0x3fdec709dc3a03f7, 0xbfd71547652b7c3f, 0x3fd2776c50f05be4
@@ -438,8 +438,8 @@ _lm_log2_data:
 //
 // __rem_pio2.c
     .p2align 3
-    .globl _lm_rem_pio2_c
-_lm_rem_pio2_c:
+    .globl _math_lm_rem_pio2_c
+_math_lm_rem_pio2_c:
     // [0] toint = 1.5/DBL_EPSILON
     .quad 0x4338000000000000
     // [1] pio4
@@ -461,8 +461,8 @@ _lm_rem_pio2_c:
 //
 // __rem_pio2_large.c PIo2[]
     .p2align 3
-    .globl _lm_PIo2
-_lm_PIo2:
+    .globl _math_lm_PIo2
+_math_lm_PIo2:
     // [0] PIo2[0]
     .quad 0x3ff921fb40000000
     // [1] PIo2[1]
@@ -482,8 +482,8 @@ _lm_PIo2:
 //
 // __sin.c
     .p2align 3
-    .globl _lm_sin_c
-_lm_sin_c:
+    .globl _math_lm_sin_c
+_math_lm_sin_c:
     // [0] S1
     .quad 0xbfc5555555555549
     // [1] S2
@@ -499,8 +499,8 @@ _lm_sin_c:
 //
 // __cos.c
     .p2align 3
-    .globl _lm_cos_c
-_lm_cos_c:
+    .globl _math_lm_cos_c
+_math_lm_cos_c:
     // [0] C1
     .quad 0x3fa555555555554c
     // [1] C2
@@ -516,8 +516,8 @@ _lm_cos_c:
 //
 // __tan.c: T[0..12], pio4, pio4lo
     .p2align 3
-    .globl _lm_tan_c
-_lm_tan_c:
+    .globl _math_lm_tan_c
+_math_lm_tan_c:
     // [0] T[0]
     .quad 0x3fd5555555555563
     // [1] T[1]
@@ -551,8 +551,8 @@ _lm_tan_c:
 //
 // asin.c / acos.c
     .p2align 3
-    .globl _lm_asin_c
-_lm_asin_c:
+    .globl _math_lm_asin_c
+_math_lm_asin_c:
     // [0] pio2_hi
     .quad 0x3ff921fb54442d18
     // [1] pio2_lo
@@ -580,8 +580,8 @@ _lm_asin_c:
 //
 // atan.c: atanhi[0..3], atanlo[0..3], aT[0..10]
     .p2align 3
-    .globl _lm_atan_c
-_lm_atan_c:
+    .globl _math_lm_atan_c
+_math_lm_atan_c:
     // [0] atanhi[0]
     .quad 0x3fddac670561bb4f
     // [1] atanhi[1]
@@ -623,8 +623,8 @@ _lm_atan_c:
 //
 // atan2.c: pi, pi_lo
     .p2align 3
-    .globl _lm_atan2_c
-_lm_atan2_c:
+    .globl _math_lm_atan2_c
+_math_lm_atan2_c:
     // [0] pi
     .quad 0x400921fb54442d18
     // [1] pi_lo
@@ -632,8 +632,8 @@ _lm_atan2_c:
 //
 // log10.c: ivln10hi, ivln10lo, log10_2hi, log10_2lo, Lg1..Lg7
     .p2align 3
-    .globl _lm_log10_c
-_lm_log10_c:
+    .globl _math_lm_log10_c
+_math_lm_log10_c:
     // [0] ivln10hi
     .quad 0x3fdbcb7b15200000
     // [1] ivln10lo
@@ -645,8 +645,8 @@ _lm_log10_c:
 //
 // log1p.c / log10.c: ln2_hi, ln2_lo, Lg1..Lg7
     .p2align 3
-    .globl _lm_lg_c
-_lm_lg_c:
+    .globl _math_lm_lg_c
+_math_lm_lg_c:
     // [0] ln2_hi
     .quad 0x3fe62e42fee00000
     // [1] ln2_lo
@@ -668,8 +668,8 @@ _lm_lg_c:
 //
 // expm1.c: o_threshold, ln2_hi, ln2_lo, invln2, Q1..Q5
     .p2align 3
-    .globl _lm_expm1_c
-_lm_expm1_c:
+    .globl _math_lm_expm1_c
+_math_lm_expm1_c:
     // [0] o_threshold
     .quad 0x40862e42fefa39ef
     // [1] ln2_hi
@@ -691,8 +691,8 @@ _lm_expm1_c:
 //
 // cbrt.c: P0..P4
     .p2align 3
-    .globl _lm_cbrt_c
-_lm_cbrt_c:
+    .globl _math_lm_cbrt_c
+_math_lm_cbrt_c:
     // [0] P0
     .quad 0x3ffe03e60f61e692
     // [1] P1
@@ -706,8 +706,8 @@ _lm_cbrt_c:
 //
 // __expo2.c kln2; asinh/acosh ln2
     .p2align 3
-    .globl _lm_misc_c
-_lm_misc_c:
+    .globl _math_lm_misc_c
+_math_lm_misc_c:
     // [0] kln2
     .quad 0x40962066151add8b
     // [1] ln2 (0.693147180559945309417232121458176568)
@@ -715,8 +715,8 @@ _lm_misc_c:
 //
 // __rem_pio2_large.c ipio2[]: the first 66 entries (24 bits each; all a double needs)
     .p2align 3
-    .globl _lm_ipio2
-_lm_ipio2:
+    .globl _math_lm_ipio2
+_math_lm_ipio2:
     .long 0xA2F983, 0x6E4E44, 0x1529FC, 0x2757D1, 0xF534DD, 0xC0DB62
     .long 0x95993C, 0x439041, 0xFE5163, 0xABDEBB, 0xC561B7, 0x246E3A
     .long 0x424DD2, 0xE00649, 0x2EEA09, 0xD1921C, 0xFE1DEB, 0x1CB129

@@ -1,0 +1,25 @@
+# ingot/math — draft manifest (P1-0; PACKAGES.md "The manifest"). Read by
+# tools/modules.sh and tools/deps.sh while every package still lives in the
+# framework repository.
+name         = "ingot/math"
+version      = "0.1.0"
+description  = "A RAW package: musl's libm ported bit for bit (identical results on every CPU) and float <-> text exactly as PHP and SQLite do it. No Ingot needed; Bridge/Ingot adds PHP's string casts."
+license      = "MIT"
+abi          = 1
+targets      = ["linux-x86_64", "linux-arm64", "darwin-arm64"]
+capabilities = []
+
+# Only the platform's os.inc (sections), at assembly time: no code is linked.
+[require]
+"ingot/platform" = "*"
+
+[bridges]
+ingot = "ingot/core ^0.1"   # src/Bridge/Ingot/: (string)$float, json floats
+
+[build]
+sources = ["src"]
+headers = ["include"]   # include/arch/<arch>/ too, when present
+tvars   = "include/math/tvars.inc"   # the workspace, inside Ingot
+
+[test]
+run = "tests/raw.sh"   # standalone: assembles with no Ingot header, nothing undefined

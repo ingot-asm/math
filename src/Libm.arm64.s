@@ -19,7 +19,7 @@
 //  (d8-d15 are never touched). The functions are reentrant (no static
 //  state).
 // ============================================================================
-.include "ingot.inc"
+.include "math/math.inc"
 
 // reg = 64-bit immediate
 .macro LMOV reg, val
@@ -101,7 +101,7 @@ lm_nan2:
 // ----------------------------------------------------------------------------
 //  sqrt (x86-64 sqrtsd: a negative operand gives the default NaN)
 // ----------------------------------------------------------------------------
-FN _m_sqrt
+FN _math_sqrt
     fmov d0, x0
     LM_SQRT d0, d0
     fmov x0, d0
@@ -110,8 +110,8 @@ FN _m_sqrt
 // ----------------------------------------------------------------------------
 //  exp (exp.c)
 // ----------------------------------------------------------------------------
-FN _m_exp
-    LA x9, _lm_exp_data
+FN _math_exp
+    LA x9, _math_lm_exp_data
     fmov d0, x0
     ubfx x10, x0, #52, #11          // abstop
     sub w11, w10, #0x3c9            // abstop - top12(0x1p-54)
@@ -230,8 +230,8 @@ lm_exp_special2:
 // ----------------------------------------------------------------------------
 //  exp2 (exp2.c)
 // ----------------------------------------------------------------------------
-FN _m_exp2
-    LA x9, _lm_exp_data
+FN _math_exp2
+    LA x9, _math_lm_exp_data
     fmov d0, x0
     ubfx x10, x0, #52, #11          // abstop
     sub w11, w10, #0x3c9
@@ -306,8 +306,8 @@ FN _m_exp2
 // ----------------------------------------------------------------------------
 //  log (log.c)
 // ----------------------------------------------------------------------------
-FN _m_log
-    LA x9, _lm_log_data
+FN _math_log
+    LA x9, _math_lm_log_data
     fmov d0, x0
     LMOV x10, 0x3fee000000000000    // LO = 1 - 0x1p-4
     sub x11, x0, x10
@@ -439,8 +439,8 @@ FN _m_log
 // ----------------------------------------------------------------------------
 //  log2 (log2.c)
 // ----------------------------------------------------------------------------
-FN _m_log2
-    LA x9, _lm_log2_data
+FN _math_log2
+    LA x9, _math_lm_log2_data
     fmov d0, x0
     LMOV x10, 0x3feea4af00000000    // LO = 1 - 0x1.5b51p-5
     sub x11, x0, x10
@@ -598,7 +598,7 @@ lm_checkint:
     mov w0, #1
 1:  ret
 
-FN _m_pow
+FN _math_pow
     mov x8, x30                     // leaf apart from lm_checkint
     mov x4, #0                      // sign_bias
     mov x5, x0                      // x
@@ -716,7 +716,7 @@ FN _m_pow
     ret x8
 
 // main path: ix x0 (|x|, normalized), iy x1, sign_bias x4
-20: LA x9, _lm_pow_log_data
+20: LA x9, _math_lm_pow_log_data
     LMOV x10, 0x3fe6955500000000    // OFF
     sub x10, x0, x10                // tmp
     ubfx x11, x10, #45, #7          // i
@@ -817,7 +817,7 @@ FN _m_pow
 34: mov x0, x11                     // __math_uflow(sign)
     ret x8
 33: mov x15, #0
-32: LA x9, _lm_exp_data
+32: LA x9, _math_lm_exp_data
     ldr d1, [x9]                    // z = InvLn2N * x
     fmul d1, d1, d18
     ldr d2, [x9, #8]
@@ -900,7 +900,7 @@ FN _m_pow
 // ----------------------------------------------------------------------------
 //  log10 (log10.c)
 // ----------------------------------------------------------------------------
-FN _m_log10
+FN _math_log10
     fmov d0, x0
     lsr x10, x0, #32                // hx
     mov w11, #0                     // k
@@ -942,7 +942,7 @@ FN _m_log10
     mov w12, w0                     // low word
     orr x12, x12, x10, lsl #32
     fmov d0, x12                    // x in [sqrt(2)/2, sqrt(2)]
-    LA x9, _lm_lg_c
+    LA x9, _math_lm_lg_c
     fmov d1, #1.0
     fsub d1, d0, d1                 // f
     fmov d2, #0.5
@@ -979,7 +979,7 @@ FN _m_log10
     fadd d17, d2, d6
     fmul d17, d3, d17
     fadd d16, d16, d17
-    LA x9, _lm_log10_c
+    LA x9, _math_lm_log10_c
     ldp d18, d19, [x9]              // ivln10hi, ivln10lo
     ldp d20, d21, [x9, #16]         // log10_2hi, log10_2lo
     fmul d22, d7, d18               // val_hi = hi*ivln10hi
@@ -1002,7 +1002,7 @@ FN _m_log10
 // ----------------------------------------------------------------------------
 //  log1p (log1p.c)
 // ----------------------------------------------------------------------------
-FN _m_log1p
+FN _math_log1p
     fmov d0, x0
     lsr x10, x0, #32                // hx
     mov w11, #1                     // k
@@ -1067,7 +1067,7 @@ FN _m_log1p
     fmov d1, x12
     fmov d3, #1.0
     fsub d1, d1, d3                 // f = u - 1
-7:  LA x9, _lm_lg_c
+7:  LA x9, _math_lm_lg_c
     fmov d2, #0.5
     fmul d2, d2, d1                 // hfsq = 0.5*f*f
     fmul d2, d2, d1
@@ -1110,8 +1110,8 @@ FN _m_log1p
 // ----------------------------------------------------------------------------
 //  expm1 (expm1.c)
 // ----------------------------------------------------------------------------
-FN _m_expm1
-    LA x9, _lm_expm1_c
+FN _math_expm1
+    LA x9, _math_lm_expm1_c
     fmov d0, x0
     ubfx x10, x0, #32, #31          // hx
     lsr x11, x0, #63                // sign
@@ -1274,7 +1274,7 @@ FN _m_expm1
 // ----------------------------------------------------------------------------
 //  cbrt (cbrt.c)
 // ----------------------------------------------------------------------------
-FN _m_cbrt
+FN _math_cbrt
     fmov d0, x0
     ubfx x10, x0, #32, #31          // hx
     mov w11, #0x7ff00000
@@ -1307,7 +1307,7 @@ FN _m_cbrt
 3:  and x13, x13, #0x8000000000000000
     orr x13, x13, x10, lsl #32
     fmov d1, x13                    // t
-    LA x9, _lm_cbrt_c
+    LA x9, _math_lm_cbrt_c
     fmul d2, d1, d1                 // r = (t*t)*(t/x)
     fdiv d3, d1, d0
     fmul d2, d2, d3
@@ -1361,7 +1361,7 @@ FN _m_cbrt
     fadd \lo, \lo, d19
 .endm
 
-FN _m_hypot
+FN _math_hypot
     and x0, x0, #0x7fffffffffffffff
     and x1, x1, #0x7fffffffffffffff
     cmp x0, x1
@@ -1427,11 +1427,11 @@ lm_expo2:
     fmov d2, x9
     fmul d1, d1, d2                 // sign * scale
     str d1, [sp, #16]
-    LA x9, _lm_misc_c
+    LA x9, _math_lm_misc_c
     ldr d2, [x9]                    // kln2
     fsub d0, d0, d2
     fmov x0, d0
-    bl _m_exp
+    bl _math_exp
     fmov d0, x0
     ldr d1, [sp, #16]
     fmul d0, d0, d1
@@ -1442,7 +1442,7 @@ lm_expo2:
     ldp x29, x30, [sp], #32
     ret
 
-FN _m_sinh
+FN _math_sinh
     stp x29, x30, [sp, #-48]!
     mov x29, sp
     str x0, [sp, #16]               // x
@@ -1462,7 +1462,7 @@ FN _m_sinh
     ldr x0, [sp, #16]
     b 9f
 2:  str w10, [sp, #32]
-    bl _m_expm1
+    bl _math_expm1
     fmov d0, x0                     // t
     ldr d1, [sp, #24]               // h
     ldr w10, [sp, #32]
@@ -1489,7 +1489,7 @@ FN _m_sinh
 9:  ldp x29, x30, [sp], #48
     ret
 
-FN _m_cosh
+FN _math_cosh
     stp x29, x30, [sp, #-32]!
     mov x29, sp
     and x0, x0, #0x7fffffffffffffff // |x|
@@ -1503,7 +1503,7 @@ FN _m_cosh
     b.hs 2f
     movz x0, #0x3ff0, lsl #48       // 1
     b 9f
-2:  bl _m_expm1                     // 1 + t*t/(2*(1+t))
+2:  bl _math_expm1                     // 1 + t*t/(2*(1+t))
     fmov d0, x0
     fmov d1, #1.0
     fmul d2, d0, d0
@@ -1517,7 +1517,7 @@ FN _m_cosh
     movk w11, #0x4086, lsl #16
     cmp w10, w11
     b.hs 4f
-    bl _m_exp                       // 0.5*(t + 1/t)
+    bl _math_exp                       // 0.5*(t + 1/t)
     fmov d0, x0
     fmov d1, #1.0
     fdiv d1, d1, d0
@@ -1532,7 +1532,7 @@ FN _m_cosh
 9:  ldp x29, x30, [sp], #32
     ret
 
-FN _m_tanh
+FN _math_tanh
     stp x29, x30, [sp, #-32]!
     mov x29, sp
     lsr x9, x0, #63
@@ -1554,7 +1554,7 @@ FN _m_tanh
     b 8f
 2:  fadd d0, d0, d0                 // t = expm1(2x); 1 - 2/(t+2)
     fmov x0, d0
-    bl _m_expm1
+    bl _math_expm1
     fmov d0, x0
     fmov d1, #2.0
     fadd d2, d0, d1
@@ -1568,7 +1568,7 @@ FN _m_tanh
     b.ls 4f
     fadd d0, d0, d0                 // t = expm1(2x); t/(t+2)
     fmov x0, d0
-    bl _m_expm1
+    bl _math_expm1
     fmov d0, x0
     fmov d1, #2.0
     fadd d1, d0, d1
@@ -1580,7 +1580,7 @@ FN _m_tanh
     fmov d1, #-2.0                  // t = expm1(-2x); -t/(t+2)
     fmul d0, d1, d0
     fmov x0, d0
-    bl _m_expm1
+    bl _math_expm1
     fmov d0, x0
     fmov d1, #2.0
     fadd d1, d0, d1
@@ -1593,7 +1593,7 @@ FN _m_tanh
     ldp x29, x30, [sp], #32
     ret
 
-FN _m_asinh
+FN _math_asinh
     stp x29, x30, [sp, #-32]!
     mov x29, sp
     lsr x9, x0, #63
@@ -1603,9 +1603,9 @@ FN _m_asinh
     fmov d0, x0
     cmp x10, #(0x3ff + 26)
     b.lo 2f
-    bl _m_log                       // log(x) + ln2
+    bl _math_log                       // log(x) + ln2
     fmov d0, x0
-    LA x9, _lm_misc_c
+    LA x9, _math_lm_misc_c
     ldr d1, [x9, #8]
     fadd d0, d0, d1
     b 8f
@@ -1620,7 +1620,7 @@ FN _m_asinh
     fadd d3, d0, d0
     fadd d0, d3, d1
     fmov x0, d0
-    bl _m_log
+    bl _math_log
     fmov d0, x0
     b 8f
 3:  cmp x10, #(0x3ff - 26)
@@ -1633,7 +1633,7 @@ FN _m_asinh
     fdiv d1, d1, d3
     fadd d0, d0, d1
     fmov x0, d0
-    bl _m_log1p
+    bl _math_log1p
     fmov d0, x0
 8:  ldr x9, [sp, #16]
     cbz x9, 9f
@@ -1642,7 +1642,7 @@ FN _m_asinh
     ldp x29, x30, [sp], #32
     ret
 
-FN _m_acosh
+FN _math_acosh
     stp x29, x30, [sp, #-32]!
     mov x29, sp
     ubfx x10, x0, #52, #11          // e
@@ -1657,7 +1657,7 @@ FN _m_acosh
     LM_SQRT d2, d2
     fadd d0, d1, d2
     fmov x0, d0
-    bl _m_log1p
+    bl _math_log1p
     b 9f
 2:  cmp x10, #(0x3ff + 26)
     b.hs 3f
@@ -1670,18 +1670,18 @@ FN _m_acosh
     fadd d3, d0, d0
     fsub d0, d3, d1
     fmov x0, d0
-    bl _m_log
+    bl _math_log
     b 9f
-3:  bl _m_log                       // log(x) + ln2
+3:  bl _math_log                       // log(x) + ln2
     fmov d0, x0
-    LA x9, _lm_misc_c
+    LA x9, _math_lm_misc_c
     ldr d1, [x9, #8]
     fadd d0, d0, d1
     fmov x0, d0
 9:  ldp x29, x30, [sp], #32
     ret
 
-FN _m_atanh
+FN _math_atanh
     stp x29, x30, [sp, #-32]!
     mov x29, sp
     lsr x9, x0, #63
@@ -1706,7 +1706,7 @@ FN _m_atanh
     fmov d2, d3
     fadd d0, d2, d2
 4:  fmov x0, d0
-    bl _m_log1p
+    bl _math_log1p
     fmov d0, x0
     fmov d1, #0.5
     fmul d0, d1, d0
@@ -1734,7 +1734,7 @@ FN _m_atanh
     csel x0, x14, x15, hi
 .endm
 
-// out = asin.c R(z) (x9 = _lm_asin_c; clobbers d2-d4; out may be z)
+// out = asin.c R(z) (x9 = _math_lm_asin_c; clobbers d2-d4; out may be z)
 .macro LTR_R z, out
     ldr d2, [x9, #56]               // pS5
     fmul d2, \z, d2
@@ -1792,7 +1792,7 @@ Lqe\@:
     SECTION_TEXT
     .p2align 2
 lm_ksin:
-    LA x9, _lm_sin_c
+    LA x9, _math_lm_sin_c
     fmul d2, d0, d0                 // z
     fmul d3, d2, d2                 // w
     ldr d4, [x9, #24]               // S4
@@ -1831,7 +1831,7 @@ lm_ksin:
 // d0 = __cos(x = d0, y = d1) (clobbers d2-d7, x9)
     .p2align 2
 lm_kcos:
-    LA x9, _lm_cos_c
+    LA x9, _math_lm_cos_c
     fmul d2, d0, d0                 // z
     fmul d3, d2, d2                 // w
     ldr d4, [x9, #16]               // z*(C1+z*(C2+z*C3))
@@ -1868,7 +1868,7 @@ lm_kcos:
 // d0 = __tan(x = d0, y = d1, odd = w0) (clobbers d1-d7, d16-d18, x9-x13)
     .p2align 2
 lm_ktan:
-    LA x9, _lm_tan_c
+    LA x9, _math_lm_tan_c
     fmov x10, d0
     lsr x10, x10, #32               // hx
     and w11, w10, #0x7fffffff
@@ -2010,7 +2010,7 @@ lm_rem_pio2:
     fmov x9, d0
     lsr x10, x9, #63                // sign
     ubfx x11, x9, #32, #31          // ix
-    LA x12, _lm_rem_pio2_c
+    LA x12, _math_lm_rem_pio2_c
     movz w13, #0x400f, lsl #16
     movk w13, #0x6a7a
     cmp w11, w13
@@ -2189,7 +2189,7 @@ lm_rem_pio2_large:
     add x16, x27, #160
     add x15, x27, #320
     add x17, x27, #480
-    LA x28, _lm_ipio2
+    LA x28, _math_lm_ipio2
     movz x9, #0x3e70, lsl #48
     fmov d20, x9
     movz x9, #0x4170, lsl #48
@@ -2387,7 +2387,7 @@ lm_rem_pio2_large:
     fmul d0, d0, d20
     sub w11, w11, #1
     b 26b
-27: LA x6, _lm_PIo2                 // fq[jz-i] = sum PIo2[k]*q[i+k]
+27: LA x6, _math_lm_PIo2                 // fq[jz-i] = sum PIo2[k]*q[i+k]
     mov w11, w24
 28: tbnz w11, #31, 30f
     movi d0, #0
@@ -2435,8 +2435,8 @@ lm_rem_pio2_large:
     add sp, sp, #576
     LEAVE
 
-// bits _m_sin(x)
-FN _m_sin
+// bits _math_sin(x)
+FN _math_sin
     stp x29, x30, [sp, #-16]!
     mov x29, sp
     fmov d0, x0
@@ -2481,8 +2481,8 @@ FN _m_sin
 9:  ldp x29, x30, [sp], #16
     ret
 
-// bits _m_cos(x)
-FN _m_cos
+// bits _math_cos(x)
+FN _math_cos
     stp x29, x30, [sp, #-16]!
     mov x29, sp
     fmov d0, x0
@@ -2529,8 +2529,8 @@ FN _m_cos
 9:  ldp x29, x30, [sp], #16
     ret
 
-// bits _m_tan(x)
-FN _m_tan
+// bits _math_tan(x)
+FN _math_tan
     stp x29, x30, [sp, #-16]!
     mov x29, sp
     fmov d0, x0
@@ -2560,9 +2560,9 @@ FN _m_tan
 9:  ldp x29, x30, [sp], #16
     ret
 
-// bits _m_asin(x)
-FN _m_asin
-    LA x9, _lm_asin_c
+// bits _math_asin(x)
+FN _math_asin
+    LA x9, _math_lm_asin_c
     lsr x10, x0, #32                // hx
     and w11, w10, #0x7fffffff       // ix
     fmov d0, x0
@@ -2641,9 +2641,9 @@ FN _m_asin
 6:  fmov x0, d0
     ret
 
-// bits _m_acos(x)
-FN _m_acos
-    LA x9, _lm_asin_c
+// bits _math_acos(x)
+FN _math_acos
+    LA x9, _math_lm_asin_c
     lsr x10, x0, #32                // hx
     and w11, w10, #0x7fffffff       // ix
     fmov d0, x0
@@ -2723,9 +2723,9 @@ FN _m_acos
     fmov x0, d0
     ret
 
-// bits _m_atan(x) (clobbers x9-x13, d0-d5 only: _m_atan2 relies on it)
-FN _m_atan
-    LA x9, _lm_atan_c
+// bits _math_atan(x) (clobbers x9-x13, d0-d5 only: _math_atan2 relies on it)
+FN _math_atan
+    LA x9, _math_lm_atan_c
     lsr x10, x0, #32
     lsr w11, w10, #31               // sign
     and w10, w10, #0x7fffffff       // ix
@@ -2837,8 +2837,8 @@ FN _m_atan
 81: fmov x0, d0
 9:  ret
 
-// bits _m_atan2(y, x)
-FN _m_atan2
+// bits _math_atan2(y, x)
+FN _math_atan2
     movz x13, #0xffe0, lsl #48      // a NaN: C's x+y gives y (PHP's build), else x
     lsl x12, x0, #1
     cmp x12, x13
@@ -2859,7 +2859,7 @@ FN _m_atan2
     sub w13, w10, w12
     orr w13, w13, w1
     cbnz w13, 4f
-    bl _m_atan                      // x = 1.0: atan(y)
+    bl _math_atan                      // x = 1.0: atan(y)
     b 99f
 4:  lsr w14, w11, #31               // m = 2*sign(x)+sign(y)
     lsr w15, w10, #30
@@ -2867,7 +2867,7 @@ FN _m_atan2
     orr w14, w14, w15
     and w10, w10, #0x7fffffff
     and w11, w11, #0x7fffffff
-    LA x9, _lm_atan2_c
+    LA x9, _math_lm_atan2_c
     ldr d6, [x9]                    // pi
     orr w13, w11, w0
     cbnz w13, 5f
@@ -2921,9 +2921,9 @@ FN _m_atan2
     fdiv d0, d0, d1
     fabs d0, d0
     fmov x0, d0
-    bl _m_atan
+    bl _math_atan
     fmov d0, x0
-74: LA x9, _lm_atan2_c
+74: LA x9, _math_lm_atan2_c
     ldr d6, [x9]                    // pi
     ldr d7, [x9, #8]                // pi_lo
     cmp w14, #1

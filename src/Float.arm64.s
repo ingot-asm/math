@@ -2,27 +2,27 @@
 //  Float — IEEE-754 binary64 with PHP 8.5 semantics (AArch64).
 //  Contract: framework/View/ENGINE.md ("Floats").
 //
-//  A double travels as its raw bits in a general register (V_FLOAT a = bits).
+//  A double travels as its raw bits in a general register (as Ingot stores a V_FLOAT).
 //  The d registers are scratch only here (d0-d7, d16-d31; the callee-saved
 //  d8-d15 are never touched).
 //
 //  Everything is exact, on big integers with 32-bit limbs:
-//    _flt_dtoa    the exact decimal expansion of the double, then rounded
+//    _math_flt_dtoa    the exact decimal expansion of the double, then rounded
 //                 half-even on the exact value (zend_dtoa modes 2 and 3), or
 //                 the shortest digits inside the rounding interval, nearest
 //                 to the value (mode 0, serialize_precision = -1);
-//    _flt_strtod  correctly rounded (half-even) decimal -> double, the
+//    _math_flt_strtod  correctly rounded (half-even) decimal -> double, the
 //                 zend_strtod grammar (no hex);
-//    _flt_pow     musl's pow() (Libm.arm64.s), as PHP links it.
+//    _math_flt_pow     musl's pow() (Libm.arm64.s), as PHP links it.
 //  Not reentrant: the big integers and digit buffers are static.
 // ============================================================================
-.include "ingot.inc"
+.include "math/math.inc"
 
 .equ BIG_CAP,  400                  /* u32 limbs (12800 bits) */
 .equ BIG_SIZE, 8 + 4 * BIG_CAP      /* [count u64][limbs] */
 .equ FW,       864                  /* aligned width of the shortest search */
 .equ DBUF,     880                  /* digit buffers */
-.equ MAXD,     800                  /* significant digits _flt_strtod keeps */
+.equ MAXD,     800                  /* significant digits _math_flt_strtod keeps */
 .equ PADBUF,   720                  /* conv_fp digits (318 + 309 + slack) */
 
 .macro MOV64 reg, val
@@ -640,9 +640,9 @@ fl_dec_to_bits:
 //  Decimal -> double
 // ============================================================================
 
-// (bits, consumed) _flt_strtod(ptr, len) — zend_strtod: [ws][+-]digits[.digits]
+// (bits, consumed) _math_flt_strtod(ptr, len) — zend_strtod: [ws][+-]digits[.digits]
 // [(e|E)[+-]digits]; consumed = 0 when there is no number (value 0)
-FN _flt_strtod
+FN _math_flt_strtod
     ENTER
     mov x19, x0
     mov x20, x1
@@ -784,8 +784,8 @@ FN _flt_strtod
     mov x1, #0
     LEAVE
 
-// bits _flt_pow10(n) — the double nearest 10^n (n >= 0)
-FN _flt_pow10
+// bits _math_flt_pow10(n) — the double nearest 10^n (n >= 0)
+FN _math_flt_pow10
     stp x29, x30, [sp, #-16]!
     mov x29, sp
     mov x2, x0
@@ -796,12 +796,12 @@ FN _flt_pow10
     ldp x29, x30, [sp], #16
     ret
 
-// (type, value, info) _num_scan(ptr, len, allow_errors) — PHP's
-// is_numeric_string_ex: type 0 (not numeric), V_INT (value = int) or V_FLOAT
+// (type, value, info) _math_num_scan(ptr, len, allow_errors) — PHP's
+// is_numeric_string_ex: type 0 (not numeric), MATH_NUM_INT (value = int) or MATH_NUM_FLOAT
 // (value = bits). info: bit 0 = trailing data was allowed ("12abc", only with
 // allow_errors), bit 1 / bit 2 = an integer string overflowed up / down.
 // Whitespace " \t\n\r\v\f" is allowed before and after.
-FN _num_scan
+FN _math_num_scan
     ENTER
     mov x19, x0
     mov x20, x1
@@ -891,12 +891,12 @@ FN _num_scan
     b.hi 90f
 30: add x0, x19, x22                // a double
     sub x1, x20, x22
-    bl _flt_strtod
+    bl _math_flt_strtod
     mov x25, x0
     add x21, x22, x1
-    mov x27, #V_FLOAT
+    mov x27, #MATH_NUM_FLOAT
     b 50f
-40: mov x27, #V_INT
+40: mov x27, #MATH_NUM_INT
 50: cmp x21, x20                    // trailing data
     b.eq 55f
     mov x10, x21
@@ -912,7 +912,7 @@ FN _num_scan
     b 51b
 53: cbz x28, 90f
     orr x26, x26, #1
-55: cmp x27, #V_INT
+55: cmp x27, #MATH_NUM_INT
     b.ne 60f
     cmp x24, #19
     b.ne 58f
@@ -934,9 +934,9 @@ FN _num_scan
     cbnz x23, 58f                   // "-9223372036854775808" fits
 59: add x0, x19, x22
     sub x1, x20, x22
-    bl _flt_strtod
+    bl _math_flt_strtod
     mov x25, x0
-    mov x27, #V_FLOAT
+    mov x27, #MATH_NUM_FLOAT
     mov x9, #2
     cbz x23, 591f
     mov x9, #4
@@ -1199,7 +1199,7 @@ fl_shortest:
 10: TLA x0, T_fl_dT
     TLA x1, T_fl_dV
     mov x2, x27
-    bl _mem_copy
+    bl fl_mem_copy
     TLA x9, T_fl_dT
     sub x10, x27, #1
 11: tbnz x10, #63, 13f
@@ -1271,7 +1271,7 @@ fl_shortest:
     add x1, x24, x9
     mov x2, x19
     TLA x0, T_fl_dig
-    bl _mem_copy
+    bl fl_mem_copy
     TLA x0, T_fl_dig
 35: sub x9, x19, #1
     ldrb w10, [x0, x9]
@@ -1283,11 +1283,11 @@ fl_shortest:
     mov x2, x26
     LEAVE
 
-// (ptr, nd, decpt) _flt_dtoa(bits, mode, ndigits) — zend_dtoa of |value|
+// (ptr, nd, decpt) _math_flt_dtoa(bits, mode, ndigits) — zend_dtoa of |value|
 // (finite): mode 0 shortest, mode 2 max(1, ndigits) significant digits,
 // mode 3 ndigits after the point (nd may be 0: "no digits", decpt = -ndigits).
 // value = 0.d1d2... * 10^decpt; 0 is "0" with decpt 1. Digits are static.
-FN _flt_dtoa
+FN _math_flt_dtoa
     ENTER
     and x19, x0, #0x7fffffffffffffff
     mov x20, x1
@@ -1355,11 +1355,11 @@ fl_put_uint:
     b.ne 3b
     ret
 
-// len _flt_gcvt(bits, ndigit, expchar, buf) — zend_gcvt: ndigit >= 0 rounds
+// len _math_flt_gcvt(bits, ndigit, expchar, buf) — zend_gcvt: ndigit >= 0 rounds
 // to that many significant digits (mode 2), < 0 is the shortest round trip
 // (mode 0, laid out as if ndigit = 17); exponential when the exponent is
 // below -4 or not below ndigit: d.ddd<expchar>(+|-)n
-FN _flt_gcvt
+FN _math_flt_gcvt
     ENTER
     mov x19, x0
     mov x20, x1
@@ -1380,7 +1380,7 @@ FN _flt_gcvt
 2:  LA x1, fl_nan
     mov x2, #3
 3:  mov x0, x23
-    bl _mem_copy
+    bl fl_mem_copy
     sub x0, x0, x22
     LEAVE
 1:  mov x24, #2
@@ -1390,7 +1390,7 @@ FN _flt_gcvt
 4:  mov x0, x19
     mov x1, x24
     mov x2, x20
-    bl _flt_dtoa
+    bl _math_flt_dtoa
     mov x25, x0
     mov x26, x1
     mov x27, x2
@@ -1422,7 +1422,7 @@ FN _flt_gcvt
     add x1, x25, x27
     sub x2, x26, x27
     mov x0, x23
-    bl _mem_copy
+    bl fl_mem_copy
     mov x23, x0
     b 90f
 15: mov w10, #48                    // 0.000ddd
@@ -1437,7 +1437,7 @@ FN _flt_gcvt
     mov x0, x23
     mov x1, x25
     mov x2, x26
-    bl _mem_copy
+    bl fl_mem_copy
     mov x23, x0
     b 90f
 20: sub x27, x27, #1                // d.ddde+n
@@ -1453,7 +1453,7 @@ FN _flt_gcvt
 21: add x1, x25, #1
     sub x2, x26, #1
     mov x0, x23
-    bl _mem_copy
+    bl fl_mem_copy
     mov x23, x0
 22: strb w21, [x23], #1
     mov w10, #43
@@ -1468,11 +1468,11 @@ FN _flt_gcvt
 90: sub x0, x23, x22
     LEAVE
 
-// (len, negative) _flt_conv_fp(bits, fmt, precision, buf) — php_conv_fp
+// (len, negative) _math_flt_conv_fp(bits, fmt, precision, buf) — php_conv_fp
 // (finite values): fmt 'F' = precision digits after the point, 'e'/'E' =
 // d.ddd(e|E)(+|-)n with precision digits after the point. The sign is not
 // written; -0.0 counts as positive (precision is capped at 318).
-FN _flt_conv_fp
+FN _math_flt_conv_fp
     ENTER
     mov x19, x0
     mov x20, x1
@@ -1507,7 +1507,7 @@ FN _flt_conv_fp
     mov x1, #2
     add x1, x1, x23
     mov x2, x24
-    bl _flt_dtoa
+    bl _math_flt_dtoa
     mov x27, x2                     // decpt
     mov x26, x24                    // total digits: ndigit (+ decpt for F)
     cbz x23, 4f
@@ -1516,7 +1516,7 @@ FN _flt_conv_fp
     mov x1, x0
     mov x2, x9
     mov x0, x25
-    bl _mem_copy
+    bl fl_mem_copy
     mov x10, #48                    // pad with zeros
     sub x11, x0, x25
 5:  cmp x11, x26
@@ -1578,42 +1578,23 @@ FN _flt_conv_fp
     mov x1, x28
     LEAVE
 
-// (ptr, len) _flt_to_str(bits) — (string)$float: precision = 14 ("%.14G")
-FN _flt_to_str
-    stp x29, x30, [sp, #-16]!
-    mov x29, sp
-    mov x1, #14
-    mov x2, #69                     // 'E'
-    TLA x3, T_fl_out
-    bl _flt_gcvt
-    mov x1, x0
-    TLA x0, T_fl_out
-    bl _arena_dup
-    ldp x29, x30, [sp], #16
-    ret
-
-// (ptr, len) _flt_json(bits) — json_encode / var_export: serialize_precision
-// = -1 (shortest round trip, 'e'); the value must be finite
-FN _flt_json
-    stp x29, x30, [sp, #-16]!
-    mov x29, sp
-    mov x1, #-1
-    mov x2, #101                    // 'e'
-    TLA x3, T_fl_out
-    bl _flt_gcvt
-    mov x1, x0
-    TLA x0, T_fl_out
-    bl _arena_dup
-    ldp x29, x30, [sp], #16
-    ret
+// dst_end fl_mem_copy(dst, src, len) — leaf; Core's _core_mem_copy, kept here so
+// the package needs no Core: clobbers x1, x2, x3
+fl_mem_copy:
+    cbz x2, 2f
+1:  ldrb w3, [x1], #1
+    strb w3, [x0], #1
+    subs x2, x2, #1
+    b.ne 1b
+2:  ret
 
 // ============================================================================
 //  Conversions and arithmetic
 // ============================================================================
 
-// int _flt_to_int(bits) — leaf; (int) cast, zend_dval_to_lval: NAN/INF -> 0,
+// int _math_flt_to_int(bits) — leaf; (int) cast, zend_dval_to_lval: NAN/INF -> 0,
 // out of range -> modulo 2^64
-FN _flt_to_int
+FN _math_flt_to_int
     ubfx x9, x0, #52, #11
     cmp x9, #0x7ff
     b.eq 9f
@@ -1636,8 +1617,8 @@ FN _flt_to_int
 9:  mov x0, #0
     ret
 
-// int _flt_to_int_cap(bits) — leaf; numeric strings: saturating, NAN/INF -> 0
-FN _flt_to_int_cap
+// int _math_flt_to_int_cap(bits) — leaf; numeric strings: saturating, NAN/INF -> 0
+FN _math_flt_to_int_cap
     ubfx x9, x0, #52, #11
     cmp x9, #0x7ff
     b.eq 9f
@@ -1647,8 +1628,8 @@ FN _flt_to_int_cap
 9:  mov x0, #0
     ret
 
-// bits _flt_fmod(x, y) — leaf; C fmod, exact
-FN _flt_fmod
+// bits _math_flt_fmod(x, y) — leaf; C fmod, exact
+FN _math_flt_fmod
     ubfx x2, x0, #52, #11           // ex
     ubfx x3, x1, #52, #11           // ey
     and x4, x0, #0x8000000000000000
@@ -1731,13 +1712,13 @@ FN _flt_fmod
 92: mov x0, x4
     ret
 
-// bits _flt_pow(x, y) — C pow(): musl's, bit for bit (Libm.arm64.s)
-FN _flt_pow
-    b _m_pow
+// bits _math_flt_pow(x, y) — C pow(): musl's, bit for bit (Libm.arm64.s)
+FN _math_flt_pow
+    b _math_pow
 
-// bits _flt_round(bits, places, mode) — PHP 8.5 _php_math_round, modes
+// bits _math_flt_round(bits, places, mode) — PHP 8.5 _php_math_round, modes
 // 1 HALF_UP, 2 HALF_DOWN, 3 HALF_EVEN, 4 HALF_ODD
-FN _flt_round
+FN _math_flt_round
     ENTER
     mov x19, x0
     ubfx x9, x19, #52, #11
@@ -1769,7 +1750,7 @@ FN _flt_round
     cmp x22, #400
     b.hi 3f
     mov x0, x22
-    bl _flt_pow10
+    bl _math_flt_pow10
     mov x23, x0
 3:  fmov d0, x19
     fmov d1, x23

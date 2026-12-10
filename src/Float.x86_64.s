@@ -2,31 +2,31 @@
 #  Float — IEEE-754 binary64 with PHP 8.5 semantics (x86-64).
 #  x86-64 port of Float.arm64.s; contract: framework/View/ENGINE.md ("Floats").
 #
-#  A double travels as its raw bits in a general register (V_FLOAT a = bits).
+#  A double travels as its raw bits in a general register (as Ingot stores a V_FLOAT).
 #  The xmm registers are scratch only and never live across a call to code
 #  outside this file (SysV: no xmm register survives a call). The leaf
 #  helpers fl_trunc / fl_floor / fl_ceil / fl_isint document what they touch.
 #
 #  Everything is exact, on big integers with 32-bit limbs:
-#    _flt_dtoa    the exact decimal expansion of the double, then rounded
+#    _math_flt_dtoa    the exact decimal expansion of the double, then rounded
 #                 half-even on the exact value (zend_dtoa modes 2 and 3), or
 #                 the shortest digits inside the rounding interval, nearest
 #                 to the value (mode 0, serialize_precision = -1);
-#    _flt_strtod  correctly rounded (half-even) decimal -> double, the
+#    _math_flt_strtod  correctly rounded (half-even) decimal -> double, the
 #                 zend_strtod grammar (no hex);
-#    _flt_pow     musl's pow() (Libm.x86_64.s), as PHP links it.
+#    _math_flt_pow     musl's pow() (Libm.x86_64.s), as PHP links it.
 #  Not reentrant: the big integers and digit buffers are static.
 #
 #  Internal helpers keep the arm64 argument order (rdi, rsi, rdx, rcx) and
 #  return in rax, rdx, rcx; leaf helpers only touch caller-saved registers.
 # ============================================================================
-.include "ingot.inc"
+.include "math/math.inc"
 
 .equ BIG_CAP,  400                  # u32 limbs (12800 bits)
 .equ BIG_SIZE, 8 + 4 * BIG_CAP      # [count u64][limbs]
 .equ FW,       864                  # aligned width of the shortest search
 .equ DBUF,     880                  # digit buffers
-.equ MAXD,     800                  # significant digits _flt_strtod keeps
+.equ MAXD,     800                  # significant digits _math_flt_strtod keeps
 .equ PADBUF,   720                  # conv_fp digits (318 + 309 + slack)
 
 # eax = byte at rbx[r13], or 0 past r12 (the strtod / scan cursor)
@@ -462,7 +462,7 @@ fl_divq:
     dec r12
     jmp 1b
 3:  xor edx, edx
-    cmp qword ptr fs:[T_fl_b0], 0
+    TCMPQ0 T_fl_b0
     setne dl
     mov rax, rbx
     LEAVE
@@ -662,12 +662,12 @@ fl_dec_to_bits:
 #  Decimal -> double
 # ============================================================================
 
-# (bits, consumed) _flt_strtod(ptr, len) — zend_strtod: [ws][+-]digits[.digits]
+# (bits, consumed) _math_flt_strtod(ptr, len) — zend_strtod: [ws][+-]digits[.digits]
 # [(e|E)[+-]digits]; consumed = 0 when there is no number (value 0)
 #   rbx ptr, r12 len, r13 cursor, r14 sign, r15 digits kept; until the one
 #   call at the end: r8 decimal exponent, r9 saw a digit, r10 sticky,
 #   r11 _fl_sdig
-FN _flt_strtod
+FN _math_flt_strtod
     ENTER
     mov rbx, rdi
     mov r12, rsi
@@ -816,8 +816,8 @@ FN _flt_strtod
     xor edx, edx
     LEAVE
 
-# bits _flt_pow10(n) — the double nearest 10^n (n >= 0)
-FN _flt_pow10
+# bits _math_flt_pow10(n) — the double nearest 10^n (n >= 0)
+FN _math_flt_pow10
     sub rsp, 8
     mov rdx, rdi
     LA rdi, fl_one
@@ -827,14 +827,14 @@ FN _flt_pow10
     add rsp, 8
     ret
 
-# (type, value, info) _num_scan(ptr, len, allow_errors) — PHP's
-# is_numeric_string_ex: type 0 (not numeric), V_INT (value = int) or V_FLOAT
+# (type, value, info) _math_num_scan(ptr, len, allow_errors) — PHP's
+# is_numeric_string_ex: type 0 (not numeric), MATH_NUM_INT (value = int) or MATH_NUM_FLOAT
 # (value = bits). info: bit 0 = trailing data was allowed ("12abc", only with
 # allow_errors), bit 1 / bit 2 = an integer string overflowed up / down.
 # Whitespace " \t\n\r\v\f" is allowed before and after.
 #   rbx ptr, r12 len, r13 cursor, r14 start (after whitespace), r15 info,
 #   [rsp] negative, [rsp+8] allow errors; r8 digits, r9 value, r10 type
-FN _num_scan
+FN _math_num_scan
     ENTER 16
     mov rbx, rdi
     mov r12, rsi
@@ -928,12 +928,12 @@ FN _num_scan
 30: lea rdi, [rbx + r14]            # a double
     mov rsi, r12
     sub rsi, r14
-    call _flt_strtod
+    call _math_flt_strtod
     mov r9, rax
     lea r13, [r14 + rdx]
-    mov r10d, V_FLOAT
+    mov r10d, MATH_NUM_FLOAT
     jmp 50f
-40: mov r10d, V_INT
+40: mov r10d, MATH_NUM_INT
 50: cmp r13, r12                    # trailing data
     je 55f
     mov rcx, r13
@@ -950,7 +950,7 @@ FN _num_scan
 53: cmp qword ptr [rsp + 8], 0
     je 90f
     or r15, 1
-55: cmp r10, V_INT
+55: cmp r10, MATH_NUM_INT
     jne 60f
     cmp r8, 19
     jne 58f
@@ -973,9 +973,9 @@ FN _num_scan
 59: lea rdi, [rbx + r14]
     mov rsi, r12
     sub rsi, r14
-    call _flt_strtod
+    call _math_flt_strtod
     mov r9, rax
-    mov r10d, V_FLOAT
+    mov r10d, MATH_NUM_FLOAT
     mov eax, 2
     cmp qword ptr [rsp], 0
     je 591f
@@ -1252,7 +1252,7 @@ fl_shortest:
 10: TLA rdi, T_fl_dT
     TLA rsi, T_fl_dV
     mov rdx, r15
-    call _mem_copy
+    call fl_mem_copy
     TLA rcx, T_fl_dT
     lea rdx, [r15 - 1]
 11: test rdx, rdx
@@ -1327,7 +1327,7 @@ fl_shortest:
     lea rsi, [r8 + rcx]
     mov rdx, rbx
     TLA rdi, T_fl_dig
-    call _mem_copy
+    call fl_mem_copy
     TLA rax, T_fl_dig
 35: cmp byte ptr [rax + rbx - 1], 48
     jne 36f
@@ -1337,11 +1337,11 @@ fl_shortest:
     mov rcx, r12
     LEAVE
 
-# (ptr, nd, decpt) _flt_dtoa(bits, mode, ndigits) — zend_dtoa of |value|
+# (ptr, nd, decpt) _math_flt_dtoa(bits, mode, ndigits) — zend_dtoa of |value|
 # (finite): mode 0 shortest, mode 2 max(1, ndigits) significant digits,
 # mode 3 ndigits after the point (nd may be 0: "no digits", decpt = -ndigits).
 # value = 0.d1d2... * 10^decpt; 0 is "0" with decpt 1. Digits are static.
-FN _flt_dtoa
+FN _math_flt_dtoa
     ENTER
     mov rbx, rdi
     btr rbx, 63
@@ -1423,13 +1423,13 @@ fl_put_uint:
     mov rax, rdi
     ret
 
-# len _flt_gcvt(bits, ndigit, expchar, buf) — zend_gcvt: ndigit >= 0 rounds
+# len _math_flt_gcvt(bits, ndigit, expchar, buf) — zend_gcvt: ndigit >= 0 rounds
 # to that many significant digits (mode 2), < 0 is the shortest round trip
 # (mode 0, laid out as if ndigit = 17); exponential when the exponent is
 # below -4 or not below ndigit: d.ddd<expchar>(+|-)n
 #   rbx dst, r12 digits, r13 nd, r14 decpt, r15 ndigit;
 #   [rsp] bits, [rsp+8] expchar, [rsp+16] buf
-FN _flt_gcvt
+FN _math_flt_gcvt
     ENTER 32
     mov qword ptr [rsp], rdi
     mov r15, rsi
@@ -1454,7 +1454,7 @@ FN _flt_gcvt
 2:  LA rsi, fl_nan
     mov edx, 3
 3:  mov rdi, rbx
-    call _mem_copy
+    call fl_mem_copy
     sub rax, qword ptr [rsp + 16]
     LEAVE
 1:  mov esi, 2
@@ -1464,7 +1464,7 @@ FN _flt_gcvt
     mov r15d, 17
 4:  mov rdi, qword ptr [rsp]
     mov rdx, r15
-    call _flt_dtoa
+    call _math_flt_dtoa
     mov r12, rax
     mov r13, rdx
     mov r14, rcx
@@ -1501,7 +1501,7 @@ FN _flt_gcvt
     mov rdx, r13
     sub rdx, r14
     mov rdi, rbx
-    call _mem_copy
+    call fl_mem_copy
     mov rbx, rax
     jmp 90f
 15: mov byte ptr [rbx], 48          # 0.000ddd
@@ -1515,7 +1515,7 @@ FN _flt_gcvt
     mov rdi, rbx
     mov rsi, r12
     mov rdx, r13
-    call _mem_copy
+    call fl_mem_copy
     mov rbx, rax
     jmp 90f
 20: dec r14                         # d.ddde+n
@@ -1531,7 +1531,7 @@ FN _flt_gcvt
 21: lea rsi, [r12 + 1]
     lea rdx, [r13 - 1]
     mov rdi, rbx
-    call _mem_copy
+    call fl_mem_copy
     mov rbx, rax
 22: mov rax, qword ptr [rsp + 8]
     mov byte ptr [rbx], al
@@ -1551,14 +1551,14 @@ FN _flt_gcvt
     sub rax, qword ptr [rsp + 16]
     LEAVE
 
-# (len, negative) _flt_conv_fp(bits, fmt, precision, buf) — php_conv_fp
+# (len, negative) _math_flt_conv_fp(bits, fmt, precision, buf) — php_conv_fp
 # (finite values): fmt 'F' = precision digits after the point, 'e'/'E' =
 # d.ddd(e|E)(+|-)n with precision digits after the point. The sign is not
 # written; -0.0 counts as positive (precision is capped at 318).
 #   rbx bits, r12 precision, r13 is 'F', r14 _fl_pad, r15 decpt;
 #   [rsp] fmt, [rsp+8] buf, [rsp+16] negative, [rsp+24] total digits,
 #   [rsp+32] ndigit
-FN _flt_conv_fp
+FN _math_flt_conv_fp
     ENTER 48
     mov rbx, rdi
     mov qword ptr [rsp], rsi
@@ -1599,7 +1599,7 @@ FN _flt_conv_fp
     mov rdi, rbx
     lea rsi, [r13 + 2]
     mov rdx, rax
-    call _flt_dtoa
+    call _math_flt_dtoa
     mov r15, rcx                    # decpt
     mov r8, qword ptr [rsp + 32]    # total digits: ndigit (+ decpt for F)
     test r13, r13
@@ -1608,7 +1608,7 @@ FN _flt_conv_fp
 4:  mov qword ptr [rsp + 24], r8
     mov rsi, rax
     mov rdi, r14
-    call _mem_copy
+    call fl_mem_copy
     mov rcx, rax                    # pad with zeros
     sub rcx, r14
     mov rdx, qword ptr [rsp + 24]
@@ -1693,40 +1693,21 @@ FN _flt_conv_fp
     mov rdx, qword ptr [rsp + 16]
     LEAVE
 
-# (ptr, len) _flt_to_str(bits) — (string)$float: precision = 14 ("%.14G")
-FN _flt_to_str
-    sub rsp, 8
-    mov esi, 14
-    mov edx, 69                     # 'E'
-    TLA rcx, T_fl_out
-    call _flt_gcvt
-    mov rsi, rax
-    TLA rdi, T_fl_out
-    call _arena_dup
-    add rsp, 8
-    ret
-
-# (ptr, len) _flt_json(bits) — json_encode / var_export: serialize_precision
-# = -1 (shortest round trip, 'e'); the value must be finite
-FN _flt_json
-    sub rsp, 8
-    mov rsi, -1
-    mov edx, 101                    # 'e'
-    TLA rcx, T_fl_out
-    call _flt_gcvt
-    mov rsi, rax
-    TLA rdi, T_fl_out
-    call _arena_dup
-    add rsp, 8
+# dst_end fl_mem_copy(dst, src, len) — leaf; Core's _core_mem_copy (rep movsb),
+# kept here so the package needs no Core: clobbers rcx, rsi, rdi
+fl_mem_copy:
+    mov rcx, rdx
+    rep movsb
+    mov rax, rdi
     ret
 
 # ============================================================================
 #  Conversions and arithmetic
 # ============================================================================
 
-# int _flt_to_int(bits) — leaf; (int) cast, zend_dval_to_lval: NAN/INF -> 0,
+# int _math_flt_to_int(bits) — leaf; (int) cast, zend_dval_to_lval: NAN/INF -> 0,
 # out of range -> modulo 2^64
-FN _flt_to_int
+FN _math_flt_to_int
     mov rcx, rdi
     shr rcx, 52
     and ecx, 0x7ff
@@ -1754,10 +1735,10 @@ FN _flt_to_int
 9:  xor eax, eax
     ret
 
-# int _flt_to_int_cap(bits) — leaf; numeric strings: saturating, NAN/INF -> 0
+# int _math_flt_to_int_cap(bits) — leaf; numeric strings: saturating, NAN/INF -> 0
 # (arm64 fcvtzs saturates; cvttsd2si gives 0x8000000000000000 on overflow,
 # so |d| >= 2^63 is clamped by hand)
-FN _flt_to_int_cap
+FN _math_flt_to_int_cap
     mov rcx, rdi
     shr rcx, 52
     and ecx, 0x7ff
@@ -1776,8 +1757,8 @@ FN _flt_to_int_cap
 9:  xor eax, eax
     ret
 
-# bits _flt_fmod(x, y) — leaf; C fmod, exact
-FN _flt_fmod
+# bits _math_flt_fmod(x, y) — leaf; C fmod, exact
+FN _math_flt_fmod
     mov r8, rdi
     shr r8, 52
     and r8d, 0x7ff                  # ex
@@ -1936,11 +1917,11 @@ fl_isint:
     movzx eax, al
     ret
 
-# bits _flt_pow(x, y) — C pow(): musl's, bit for bit (Libm.x86_64.s)
-FN _flt_pow
-    jmp _m_pow
+# bits _math_flt_pow(x, y) — C pow(): musl's, bit for bit (Libm.x86_64.s)
+FN _math_flt_pow
+    jmp _math_pow
 
-# bits _flt_round(bits, places, mode) — PHP 8.5 _php_math_round, modes
+# bits _math_flt_round(bits, places, mode) — PHP 8.5 _php_math_round, modes
 # 1 HALF_UP, 2 HALF_DOWN, 3 HALF_EVEN, 4 HALF_ODD
 #   rbx value, r12 places, r13 mode, r14 |places|, r15 10^|places|;
 #   [rsp .. rsp+31] digit buffer, [rsp+32] sign.
@@ -1949,7 +1930,7 @@ FN _flt_pow
 #   xmm11 |value|, xmm12 t moved away from zero, xmm13 t / 2.
 #   The xmm registers live only across this file's leaf helpers
 #   (fl_floor / fl_ceil touch xmm7, fl_isint none).
-FN _flt_round
+FN _math_flt_round
     ENTER 48
     mov rbx, rdi
     mov rax, rbx
@@ -1988,7 +1969,7 @@ FN _flt_round
     cmp r14, 400
     ja 3f
     mov rdi, r14
-    call _flt_pow10
+    call _math_flt_pow10
     mov r15, rax
 3:  movq xmm0, rbx
     movq xmm1, r15
